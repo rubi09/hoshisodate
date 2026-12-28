@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>今日の銀河メニュー</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="自分の勉強メニューを、銀河のウィジェットにする">
+<style>
+:root{color-scheme:dark;--ink:#f6ecd6;--soft:#a3b6e6;--sun:#ffd24a}
+*{box-sizing:border-box}
+body{margin:0;background:#070c24;color:var(--ink);font:16px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:430px;margin:0 auto;padding:28px 20px 72px}
+h1{font-size:26px;line-height:1.35;margin:0 0 6px}h2{font-size:19px;margin:40px 0 4px}p{margin:0 0 14px;color:var(--soft)}
+.see{display:grid;gap:14px;justify-items:center;margin:20px 0 0}iframe{border:0;border-radius:24px;display:block;max-width:100%}
+.sz,.dy{display:flex;gap:6px;margin:14px 0}.sz{justify-content:center}
+button{font:inherit;color:var(--ink);background:none;border:0;padding:0 14px;min-height:44px;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{background:#22357e;font-weight:700}
+.dy button{flex:1;padding:0;min-width:0}.dy button:first-child{flex:1.7}
+.row{display:grid;grid-template-columns:1fr 92px 44px;gap:8px;margin:8px 0}
+input{font:inherit;width:100%;min-width:0;height:48px;color:var(--ink);background:#101c4c;border:1px solid #33488f;border-radius:12px;padding:0 12px}
+input::placeholder{color:#8496cc}.row button{padding:0;font-size:22px;color:var(--soft)}
+#add{color:var(--sun)}#add:disabled{color:#6d7db0}
+#copy{display:block;width:100%;min-height:54px;background:var(--sun);color:#1a1530;font-weight:700;font-size:18px;border-radius:27px;margin:16px 0 8px}
+#url{height:44px;font-size:14px;color:var(--soft)}
+ol{padding-left:1.4em;margin:8px 0}li{margin:8px 0}li::marker{color:var(--sun);font-weight:700}a{color:#ffe48a}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}small{font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>勉強メニューを、<br>銀河のウィジェットに</h1>
+<p>終わったものをタップすると、星に色がつく。</p>
+<div class="see"><iframe id="view" title="ウィジェットの見本" width="342" height="162"></iframe></div>
+<div class="sz" role="group" aria-label="大きさ"><button type="button" data-s="162,162">小</button><button type="button" data-s="342,162">中</button><button type="button" data-s="342,358">大</button></div>
+
+<h2>メニューを決める</h2>
+<p id="lead"></p>
+<div class="dy" role="group" aria-label="曜日" id="days"></div>
+<div id="rows"></div>
+<button type="button" id="add">＋ ふやす</button>
+
+<h2>iPhoneに置く</h2>
+<button type="button" id="copy">自分のURLをコピー</button>
+<input id="url" readonly aria-label="自分のURL">
+<ol>
+<li><a href="https://apps.apple.com/app/id1522169352">Widget Web</a> をApp Storeで入れる（無料）</li>
+<li>アプリでウィジェットを新しく作り、コピーしたURLを貼る</li>
+<li>ホーム画面を長押しして、Widget Webのウィジェットを追加する</li>
+<li>置いたウィジェットを長押しして、作ったものを選ぶ</li>
+</ol>
+<p><small>メニューを変えたら、もう一度コピーして貼りかえる。1日の区切りは朝4時。</small></p>
+<p><small>チェックは自分のスマホの中だけに残る。メニューはURLの中に入るので、URLを人に渡すとメニューも見える。</small></p>
+</main>
+<script>
+const $ = s => document.querySelector(s), KEY = "gm_draft", NAMES = ["毎日", "日", "月", "火", "水", "木", "金", "土"];
+const SAMPLE = [[["単語", "20分"], ["英語 長文", "1題"], ["数学 計算", "20分"]], [["復習", "1h"]], [["数学", "1h"]], [["理科", "1h"]], [["国語", "45分"]], [["数学", "1h"]], [["社会", "45分"]], [["理科", "1h"], ["復習", "30分"]]];
+let plan = SAMPLE, at = 0, size = [342, 162], wait;
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(o) && o.length === 8 && o.every(Array.isArray)) plan = o; } catch {}
+const clean = () => plan.map(l => l.map(q => [q[0].trim(), q[1].trim()]).filter(q => q[0]));
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+const link = extra => new URL("w.html", location.href).href.split("#")[0] + "#" + (extra ?? "") + "m=" + pack(clean());
+function see() { const f = $("#view"); f.width = size[0]; f.height = size[1]; const n = f.cloneNode(); n.src = link("p=1&"); f.replaceWith(n); $("#url").value = link(); document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === size.join())); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch {} clearTimeout(wait); wait = setTimeout(see, 350); $("#url").value = link(); };
+function rows(focus) {
+  $("#days").innerHTML = NAMES.map((n, i) => `<button type="button" data-d="${i}" aria-pressed="${i === at}">${n}</button>`).join("");
+  $("#lead").textContent = at ? `${NAMES[at]}曜日だけのもの。「毎日」に足される。` : "毎日やるもの。曜日を選ぶと、その日だけのものを足せる。";
+  $("#rows").replaceChildren(...plan[at].map((q, i) => { const r = document.createElement("div"); r.className = "row";
+    const f = (k, hint, max) => { const e = document.createElement("input"); e.value = q[k]; e.placeholder = hint; e.maxLength = max; e.setAttribute("aria-label", hint); e.oninput = () => { q[k] = e.value; save(); }; return e; };
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", (q[0] || "この行") + "を消す"); x.onclick = () => { plan[at].splice(i, 1); rows(); save(); };
+    r.append(f(0, "やること", 12), f(1, "めやす", 6), x); return r; }));
+  const most = at ? 9 - plan[0].length : 9 - Math.max(...plan.slice(1).map(l => l.length)); $("#add").disabled = plan[at].length >= most; $("#add").textContent = $("#add").disabled ? "1日9個まで" : "＋ ふやす";
+  if (focus) $("#rows").lastElementChild?.querySelector("input").focus();
+}
+plan = plan.map(l => l.map(q => [String(q[0] ?? ""), String(q[1] ?? "")]));
+$("#days").onclick = e => { const b = e.target.closest("[data-d]"); if (b) { at = +b.dataset.d; rows(); } };
+$("#add").onclick = () => { plan[at].push(["", ""]); rows(true); save(); };
+document.querySelector(".sz").onclick = e => { const b = e.target.closest("[data-s]"); if (b) { size = b.dataset.s.split(",").map(Number); see(); } };
+$("#copy").onclick = async () => { const u = link(); $("#url").value = u; let ok = true; try { await navigator.clipboard.writeText(u); } catch { $("#url").select(); ok = document.execCommand("copy"); } $("#copy").textContent = ok ? "コピーした" : "下のURLを長押しでコピー"; setTimeout(() => { $("#copy").textContent = "自分のURLをコピー"; }, 2500); };
+$("#url").onfocus = e => e.target.select();
+rows(); see();
+</script>
+</body>
+</html>

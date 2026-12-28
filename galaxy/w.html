@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>今日の銀河メニュー</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="js-widget-title" content="今日の銀河メニュー">
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#070c24}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+a{position:fixed;display:block;border-radius:12px;-webkit-tap-highlight-color:transparent;overflow:hidden;color:transparent;font-size:1px;
+--wweb2-overlay-btn-color:rgba(0,0,0,0);--wweb2-overlay-btn-press-color:rgba(255,210,74,.28);--wweb2-overlay-btn-corner-radius:12}
+a:focus-visible{outline:2px solid #ffd24a}
+</style>
+</head>
+<body>
+<canvas role="img"></canvas>
+<script>
+// Widget Web (iOS) の JS-Widget。画面の絵を1枚描き、その上に透明な <a> を置く。
+// メニューは URL の #m= に、チェックはこの端末の中だけに入る。どこにも送らない。
+function __wweb2WaitMillisecondsToWidgetIsReady() { return 0; }
+const tools = c => { // 種つきの乱数とゆらぎ
+  let s = 1; const mix = n => { n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
+  c.seed = n => { s = n * 7919 | 0; }; c.random = () => mix(s = s + 0x6D2B79F5 | 0);
+  const at = (i, j) => mix(i * 374761393 + j * 668265263 | 0) * 2 - 1; c.noise = (x, y = 0) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = t => t * t * (3 - 2 * t), l = (a, b, t) => a + (b - a) * t; return l(l(at(i, j), at(i + 1, j), f(u)), l(at(i, j + 1), at(i + 1, j + 1), f(u)), f(v)); };
+};
+const PAINTS = [
+  ["藍と金", "#070C24", "FFF7DC FFE48A FFC93F EBA13A D98F78 A9B9E8 6E95E6 3F6FD6 2750B4 1A3888 12265F 0C1840"],
+  ["桃とすみれ", "#0A0822", "FFF4EC FFC9D6 FF94B4 E8648F B0609E C9BDF2 8E86E8 5D55CF 4038A3 2C2778 1C1A52 110F36"],
+  ["青緑とみかん", "#06151D", "FFF3D6 FFC98A FF9A4F E86A35 B96A5C BDEBE0 6CC9C0 2F9DA3 1F7582 175561 103B47 0A2430"],
+  ["月白", "#0A0F20", "FFFFFF FFF9D0 FFEE9A E6CF6A A9B4C9 D5DEEE 9FB0D0 6F84B0 4B5E8C 33436B 212D4E 131B34"],
+  ["夕焼け", "#0D0A24", "FFF0C2 FFC65C FF8A4A E85A4F C0568A F2A9B8 C878B0 8E5BB5 5F469E 41327A 2A2156 181338"],
+  ["若葉と水色", "#06122A", "FFFBD8 F4F08A C4E86B 7CC96A 6FA88F B5DDF0 6FB5E0 3A86CC 2765A6 1B4A80 12335C 0B1F3B"],
+  ["珊瑚の海", "#051028", "FFF1E6 FFC2B0 FF8C82 E8607A A870B0 A8DDF2 58B6E8 2A8AD4 1E68AE 174C86 10345F 0A2040"],
+  ["レモンと群青", "#080B20", "FFFFE8 FFF27A FFE03A E0B92E A89A70 C2CCF8 8394F0 4C5FE0 3546B4 263386 192359 0F1638"],
+].map(([name, ground, t]) => ({ name, ground, tones: t.split(" ").map(k => "#" + k) }));
+const { picture, places, mood } = (() => {
+  // For art that has no front or places of its own.
+  const front = () => {}, places = () => [];
+  const art = (() => {
+// Gouache on black-blue paper. 1 hero: a galaxy in brushstrokes, far too large for the frame. The only large stars are today's items.
+// Asleep they are blue paper; a finished one is painted yellow, and throws its color out of the core. No glow, no gradient, no panel.
+// The strokes thin out and go dark toward the words, which stand on bare paper.
+let GROUND = "#070C24", SHIFT = 0; const CREAM = "#F6ECD6", SOFT = "#A3B6E6", TAU = Math.PI * 2;
+const SPLASH = ["#FFD24A", "#FF8A5C", "#F58BB4", "#54D6C4", "#9BE07A", "#B493F2", "#5FC2F5"];
+const FIG = ["M30 4C10 4 5 28 5 50S10 96 30 96 55 72 55 50 50 4 30 4Z", "M14 22L34 5V96", "M7 26C8 10 18 4 30 4 45 4 54 14 53 28 52 46 22 66 6 95H56", "M9 6H51L27 41C46 40 55 52 55 67 55 86 43 96 28 96 16 96 8 90 4 80", "M40 96V5L4 68H58", "M50 5H15L10 44C18 37 26 36 31 36 46 36 55 48 55 65 55 85 43 96 27 96 16 96 8 91 4 82", "M44 5C24 22 5 44 5 68 5 86 15 96 30 96S55 85 55 68 45 42 30 42 8 52 5 66", "M5 5H55C38 34 26 64 22 96"];
+const figure = (c, n, x, y, h, weight) => { const k = h / 100; c.lettering?.(String(n), x, y, h * .6, h); c.save(); c.translate(x, y); c.scale(k, k); c.strokeStyle = CREAM; c.lineWidth = weight / k; c.stroke(new Path2D(FIG[n] ?? FIG[0])); c.restore(); };
+const word = (c, s, x, y, size, color, weight = 500, align = "left", max) => { c.font = `${weight} ${size}px system-ui`; c.textAlign = align; c.textBaseline = "alphabetic"; c.fillStyle = color; c.fillText(s, x, y, max); };
+// 1 loaded brush: thick in the belly, thin at the end, a little ragged
+function brush(p, pts, wide, c) {
+  const n = pts.length, L = [], R = []; for (let i = 0; i < n; i++) { const [a, b] = pts[Math.max(0, i - 1)], [u, v] = pts[Math.min(n - 1, i + 1)], l = Math.hypot(u - a, v - b) || 1, t = i / (n - 1), q = wide * Math.pow(Math.sin(Math.PI * (.08 + .9 * t)), .7) * (.8 + c.random() * .4) / 2, nx = -(v - b) / l * q, ny = (u - a) / l * q; L.push([pts[i][0] + nx, pts[i][1] + ny]); R.unshift([pts[i][0] - nx, pts[i][1] - ny]); }
+  [...L, ...R].forEach((o, i) => p[i ? "lineTo" : "moveTo"](...o)); p.closePath();
+}
+let TONES = ["#FFF7DC", "#FFE48A", "#FFC93F", "#EBA13A", "#D98F78", "#A9B9E8", "#6E95E6", "#3F6FD6", "#2750B4", "#1A3888", "#12265F", "#0C1840"];
+function galaxy(c, G, quiet) {
+  const { x, y, R, tilt, flat } = G, ct = Math.cos(tilt), st = Math.sin(tilt), put = (q, a) => { const u = Math.cos(a) * q * R, v = Math.sin(a) * q * R * flat; return [x + u * ct - v * st, y + u * st + v * ct]; };
+  const pass = (n, wide, len, light, spread) => {
+    const lots = TONES.map(() => new Path2D());
+    for (let i = 0; i < n; i++) {
+      const q = .03 + Math.pow(c.random(), .8) * 1.25, arm = Math.floor(c.random() * 2) * Math.PI, bias = c.random() + c.random() - 1, a0 = arm + Math.log(q + .12) * 2.6 + bias * spread, on = 1 - Math.min(1, Math.abs(bias) * spread / 1.5), l = len * (.5 + c.random()) / (q + .28), pts = [];
+      for (let s = 0; s < 6; s++) { const t = s / 5; pts.push(put(q * (1 + .1 * l * t) + c.noise(i, s * .5) * .006, a0 + l * t)); }
+      const [mx, my] = pts[3], hush = quiet(mx, my); if (c.random() < hush * .8) continue;
+      let k = q * 8.6 + (1 - on) * 3.1 - light + (c.random() - .5) * 2 + hush * 5; if (q > .26 && k < 7.4) k = 5 + Math.pow(c.random(), .62) * 3.6 + (1 - on) * .8 + (q - .26) * 1.2;
+      k = Math.max(0, Math.min(11, Math.round(k))); brush(lots[k], pts, wide * (.45 + c.random() * .9) * (.55 + Math.min(1, q * 1.5)), c);
+    }
+    for (let k = 11; k >= 0; k--) { c.fillStyle = TONES[k]; c.fill(lots[k]); }
+  };
+  pass(620, R * .062, .34, -1.2, 1.5); pass(760, R * .034, .3, .3, 1.15); pass(900, R * .013, .42, 1.2, 1);
+  const core = new Path2D(); for (let i = 0; i < 26; i++) { const a = c.random() * TAU, q = c.random() * .05, pts = []; for (let s = 0; s < 5; s++) pts.push(put(q + .012, a + s * .4)); brush(core, pts, R * .022, c); } c.fillStyle = "#FFFBEC"; c.fill(core);
+  return put;
+}
+// cut with blunt scissors, then painted
+function star(c, x, y, r, turn, state) {
+  const pts = []; for (let i = 0; i < 10; i++) { const a = turn - Math.PI / 2 + i * TAU / 10 + (c.random() - .5) * .22, q = i % 2 ? r * (.4 + c.random() * .1) : r * (.86 + c.random() * .34); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); }
+  const p = new Path2D(); pts.forEach((o, i) => p[i ? "lineTo" : "moveTo"](...o)); p.closePath();
+  if (state < 2) { c.fillStyle = "#101C4C"; c.fill(p); c.strokeStyle = state ? "#FFD24A" : "#6F8AD6"; c.lineWidth = state ? 1.8 : 1; c.lineJoin = "round"; c.stroke(p); return; }
+  c.fillStyle = "#FFCB3D"; c.fill(p); c.save(); c.clip(p); const lots = ["#FFE27E", "#F3A52E", "#FFD65C", "#E08A28"].map(k => [k, new Path2D()]);
+  for (let i = 0; i < 26; i++) { const u = x + (c.random() - .5) * r * 2, v = y + (c.random() - .5) * r * 2, a = -.7 + c.random() * .5, l = r * (.35 + c.random() * .5); brush(lots[v > y + r * .1 ? (i % 2 ? 1 : 3) : (i % 2 ? 0 : 2)][1], [0, 1, 2, 3].map(s => [u + Math.cos(a) * l * s / 3, v + Math.sin(a) * l * s / 3]), r * .16, c); }
+  for (const [k, q] of lots) { c.fillStyle = k; c.fill(q); } c.restore();
+}
+function splash(c, G, i, to, n, scale, quiet) {
+  const p = new Path2D(), q = new Path2D(), base = Math.atan2(to[1] - G.y, to[0] - G.x), far = Math.hypot(to[0] - G.x, to[1] - G.y);
+  for (let k = 0; k < n; k++) { const t = .22 + Math.pow(c.random(), .8) * 1.05, a = base + (c.random() + c.random() - 1) * .62 * (1.25 - t * .5), d = far * t, u = G.x + Math.cos(a) * d, v = G.y + Math.sin(a) * d, l = c.random() < quiet(u, v) * 1.6 ? 0 : scale * (1.4 + c.random() * 4.6) * (1.2 - t * .35), w = l * (.28 + c.random() * .3); if (l) brush(k % 5 ? p : q, [0, 1, 2, 3, 4].map(s => [u + Math.cos(a) * l * s / 4, v + Math.sin(a) * l * s / 4]), w, c); }
+  c.fillStyle = SPLASH[i % 7]; c.fill(p); c.fillStyle = SPLASH[(i + 3) % 7]; c.fill(q);
+}
+function sky(c, w, h, d, G, spots, size, quiet, seed) {
+  c.fillStyle = GROUND; c.fillRect(-12, 0, w + 24, h); c.seed(seed + SHIFT); galaxy(c, G, quiet);
+  const dust = new Path2D(); for (let i = 0; i < w * h / 420; i++) { const u = c.random() * w, v = c.random() * h, r = .25 + Math.pow(c.random(), 3) * .75; if (c.random() < quiet(u, v)) continue; dust.moveTo(u + r, v); dust.arc(u, v, r, 0, TAU); } c.fillStyle = "#DCE6FF"; c.fill(dust);
+  const next = d.items.findIndex(m => !m.done), at = i => spots[Math.round(i * (spots.length - 1) / Math.max(1, d.items.length - 1))];
+  d.items.forEach((m, i) => m.done && splash(c, G, i, at(i), 44, size / 10, quiet));
+  d.items.forEach((m, i) => { const [u, v, k] = at(i); star(c, u, v, size * k, i * 1.3, m.done ? 2 : i === next ? 1 : 0); });
+}
+const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const info = d => { const n = d.items.find(m => !m.done); return n ? [n.name, n.time] : ["おしまい", d.date]; };
+// what is left to do in the item, without its time
+const topic = m => m.note.startsWith(m.time + "・") ? m.note.slice(m.time.length + 1) : "";
+// the box to tick: a ring in the ink of the next star
+const ring = (c, x, y, r) => { c.strokeStyle = "#FFD24A"; c.lineWidth = 1.8; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(x - r * .42, y + r * .04); c.lineTo(x - r * .08, y + r * .38); c.lineTo(x + r * .46, y - r * .34); c.stroke(); };
+function small(c, w, h, d) {
+  sky(c, w, h, d, { x: 112, y: 104, R: 104, tilt: -.5, flat: .5 }, [[24, 139, .7], [54, 146, .9], [88, 143, .75], [122, 146, 1], [146, 121, .8], [148, 88, .95], [134, 66, .7]], 11, (u, v) => 1 - ease(46, 104, v + u * .32), 3);
+  const [a, b] = info(d); figure(c, d.left, 18, 18, 40, 5.6); word(c, a, 50, 36, 17, CREAM, 700, "left", 94);
+  if (d.left) { word(c, b, 50, 56, 13, SOFT, 500, "left", 62); ring(c, 126, 51, 8); } else word(c, d.words.reset, 50, 56, 13, SOFT);
+}
+function medium(c, w, h, d) {
+  sky(c, w, h, d, { x: 232, y: 82, R: 150, tilt: -.42, flat: .46 }, [[136, 133, .85], [172, 143, 1.05], [214, 135, .75], [258, 143, 1], [300, 122, 1.2], [316, 76, .8], [290, 30, 1.05]], 12.5, (u, v) => 1 - ease(98, 190, u + v * .12), 3);
+  const [a, b] = info(d); figure(c, d.left, 20, 21, 66, 9); word(c, d.left ? d.words.undo : d.words.reset, 72, 34, 13, SOFT);
+  word(c, a, 19, 117, 20, CREAM, 700, "left", 98); word(c, b, 20, 138, 13, SOFT, 500, "left", 64); if (d.left) ring(c, 100, 133.500, 8.500);
+}
+// a row starts with its own small star
+function mark(c, d, i, x, y) { const m = d.items[i], nx = i === d.items.findIndex(q => !q.done); star(c, x, y, 6, i * 1.3, m.done ? 2 : nx ? 1 : 0); return [m, m.done ? "#8DA0D6" : CREAM, nx ? 800 : 600, nx ? "#FFD24A" : m.done ? "#8DA0D6" : SOFT]; }
+const cells = d => { const n = d.items.length, half = Math.ceil(n / 2), rh = Math.min(38, 144 / half); return d.items.map((_, i) => ({ i, x: 14 + (i < half ? 0 : 162), y: 204 + (144 - half * rh) * .4 + (i % half) * rh, w: 152, h: rh })); };
+const lines = d => { const rh = Math.min(38, 232 / d.items.length); return d.items.map((_, i) => ({ i, x: 14, y: 310 + i * rh, w: 314, h: rh })); };
+function large(c, w, h, d) {
+  sky(c, w, h, d, { x: 206, y: 98, R: 190, tilt: -.42, flat: .46 }, [[40, 162, .85], [82, 132, .7], [122, 168, 1.1], [184, 176, .8], [246, 164, 1.15], [306, 124, .9], [300, 42, 1.1]], 15, (u, v) => Math.max(ease(158, 206, v), 1 - ease(80, 170, u + v * .75)), 3);
+  figure(c, d.left, 20, 22, 54, 7.4); word(c, d.words.reset, 64, 34, 13, SOFT);
+  for (const q of cells(d)) { const t = topic(d.items[q.i]), [m, a, b, e] = mark(c, d, q.i, q.x + 10, q.y + (t ? 12.5 : 17.5)); word(c, m.name, q.x + 24, q.y + (t ? 17 : 22), 15, a, b, "left", 82); word(c, m.time, q.x + 146, q.y + (t ? 17 : 22), 12, e, 600, "right", 60); if (t) word(c, t, q.x + 24, q.y + 31, 11, e, 500, "left", 124); }
+}
+function tall(c, w, h, d) {
+  sky(c, w, h, d, { x: 196, y: 150, R: 238, tilt: -.5, flat: .52 }, [[38, 236, .85], [84, 194, .7], [128, 250, 1.1], [190, 262, .8], [252, 240, 1.15], [308, 186, .9], [298, 62, 1.1]], 17, (u, v) => Math.max(ease(246, 308, v), 1 - ease(80, 180, u + v * .7)), 3);
+  figure(c, d.left, 20, 24, 70, 9); word(c, d.words.reset, 76, 36, 13, SOFT);
+  for (const q of lines(d)) { const v = q.y + q.h / 2, [m, a, b, e] = mark(c, d, q.i, q.x + 11, v); word(c, m.name, q.x + 28, v + 5.500, 16, a, b, "left", 100); word(c, m.note, q.x + 308, v + 5, 13, e, 500, "right", 176); }
+}
+function places(frame, d) {
+  const go = d.left > 0;
+  if (frame === "small") return [{ name: go ? "done" : "reset", x: 12, y: 12, w: 138, h: 56 }];
+  if (frame === "medium") return go ? [{ name: "undo", x: 66, y: 12, w: 50, h: 44 }, { name: "done", x: 12, y: 94, w: 108, h: 56 }] : [{ name: "reset", x: 66, y: 12, w: 64, h: 44 }];
+  return [{ name: "reset", x: frame === "large" ? 58 : 70, y: 12, w: 64, h: 44 }, ...(frame === "large" ? cells(d) : lines(d)).map(q => ({ name: "tick", index: q.i, x: q.x, y: q.y, w: q.w, h: q.h }))];
+}
+
+;return { get GROUND() { return GROUND; }, mood(day) { const p = PAINTS[day % 8]; GROUND = p.ground; TONES = p.tones; SHIFT = day * 13; document.body.style.background = GROUND; }, small, medium, large, tall, front, places };
+  })();
+  // The nearest frame, centered in this size. On a wider device a few points of ground show at its sides.
+  const fit = (w, h) => {
+    const [name, W, H] = w > 1.5 * h ? ["medium", 342, 162] : h > 1.3 * w ? ["tall", 342, 554] : w < 250 ? ["small", 162, 162] : ["large", 342, 358];
+    const k = Math.min(w / W, h / H);
+    return { name, W, H, k, left: (w - W * k) / 2, top: (h - H * k) / 2 };
+  };
+  return {
+    mood: art.mood,
+    picture(c, w, h, d) {
+      const { name, W, H, k, left, top } = fit(w, h);
+      c.fillStyle = art.GROUND;
+      c.fillRect(0, 0, w, h);
+      c.transform(k, 0, 0, k, left, top);
+      art[name](c, W, H, d);
+    },
+    front(c, w, h, d) {
+      const { name, k, left, top } = fit(w, h);
+      c.transform(k, 0, 0, k, left, top);
+      art.front(c, name, d);
+    },
+    places(ctx, d) {
+      const { name, k, left, top } = fit(ctx.width, ctx.height);
+      return art.places(name, d).map(({ x, y, w, h, ...rest }) => ({ ...rest, offset: { x: left + x * k, y: top + y * k }, width: w * k, height: h * k }));
+    },
+  };
+})();
+
+
+const DAY = 86400000, partsOf = n => { const d = new Date(n * DAY); return { month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
+const today = () => { const d = new Date(Date.now() - 4 * 3600000); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; }; // 朝4時に次の日になる
+const read = k => { const c = document.cookie.split("; ").find(q => q.startsWith(k + "=")); if (c) return c.slice(k.length + 1); try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
+const write = (k, v) => { document.cookie = `${k}=${v}; max-age=34560000; path=${location.pathname}; SameSite=Lax`; try { localStorage.setItem(k, v); } catch {} };
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+const unpack = s => { try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))); return Array.isArray(o) && o.length === 8 && o.every(Array.isArray) ? o : null; } catch { return null; } };
+// [毎日, 日, 月, 火, 水, 木, 金, 土]。1つは [名前, めやす]
+const SAMPLE = [[["単語", "20分"], ["英語 長文", "1題"], ["数学 計算", "20分"]], [["復習", "1h"]], [["数学", "1h"]], [["理科", "1h"]], [["国語", "45分"]], [["数学", "1h"]], [["社会", "45分"]], [["理科", "1h"], ["復習", "30分"]]];
+let Q, m, menu, day, log, trial;
+const idOf = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+const loadLog = () => trial ? log ?? [] : ((read("gm_log").split(".").find(q => q.startsWith(day + "-")) ?? "").split("-").slice(1).filter(Boolean));
+const saveLog = () => { if (trial) return; const rest = read("gm_log").split(".").filter(q => q && !q.startsWith(day + "-") && +q.split("-")[0] > day - 21); write("gm_log", [...rest, [day, ...log].join("-")].join(".")); };
+function act() {
+  const t = Q.get("t"); if (!t || +Q.get("d") !== day) return; // 昨日の画面からのタップは入れない
+  const used = trial ? [] : read("gm_used").split("."); if (used.includes(t + Q.get("a"))) return; // 同じ画面の読み直しで二重に動かない
+  if (!trial) write("gm_used", [...used, t + Q.get("a")].slice(-30).join("."));
+  const a = Q.get("a"), id = a.slice(1);
+  if (a === "reset") log = []; else if (a[0] === "x") log = log.filter(q => q !== id); else if (a[0] === "o" && !log.includes(id)) log = [...log, id];
+  saveLog();
+}
+function start() {
+  Q = new URLSearchParams(location.hash.slice(1)); trial = Q.has("p"); day = today();
+  m = Q.get("m") ?? read("gm_menu"); let plan = unpack(m); if (!plan) { plan = SAMPLE; m = ""; } else if (Q.has("m") && !trial) write("gm_menu", m);
+  const seen = new Set(); menu = [...plan[0], ...plan[1 + partsOf(day).weekday]].slice(0, 9).map(q => { const name = String(q[0]), time = String(q[1] ?? ""); let id = idOf(name); while (seen.has(id)) id += "2"; seen.add(id); return { id, name, time, note: time }; });
+  if (!menu.length) menu = [{ id: "rest", name: "おやすみ", time: "", note: "" }];
+  log = loadLog(); act(); if (location.hash.includes("&t=")) try { history.replaceState(null, "", "#" + [trial && "p=1", m && "m=" + m].filter(Boolean).join("&")); } catch {}
+  draw();
+}
+function draw() {
+  const w = innerWidth, h = innerHeight; if (!w || !h) return;
+  log = log.filter(id => menu.some(q => q.id === id)); const p = partsOf(day), items = menu.map(q => ({ ...q, done: log.includes(q.id) })), left = items.filter(q => !q.done).length, next = items.find(q => !q.done);
+  const d = { date: `${p.month}/${p.n}(${"日月火水木金土"[p.weekday]})`, left, items, words: { undo: log.length ? "もどす" : "", reset: log.length ? "やり直す" : "" } };
+  const k = document.querySelector("canvas"), z = Math.min(devicePixelRatio || 1, 1100 / Math.max(w, h)); k.width = Math.round(w * z); k.height = Math.round(h * z); // ウィジェットはメモリが30MBしかない
+  const c = k.getContext("2d"); c.setTransform(z, 0, 0, z, 0, 0); tools(c); mood(day); picture(c, w, h, d);
+  k.setAttribute("aria-label", `今日の勉強 ${left ? `あと${left}つ、つぎは${next.name}` : "かんせい"}`);
+  document.querySelectorAll("a").forEach(a => a.remove()); const stamp = Date.now().toString(36);
+  for (const { name, index, offset, width, height } of places({ width: w, height: h }, d)) {
+    let a, label; if (name === "done") { a = "o" + next.id; label = next.name + "をできたにする"; } else if (name === "undo") { if (!log.length) continue; a = "x" + log.at(-1); label = "1つもどす"; }
+    else if (name === "reset") { if (!log.length) continue; a = "reset"; label = "今日のチェックをやり直す"; } else { const q = items[index]; a = (q.done ? "x" : "o") + q.id; label = q.name + (q.done ? "、完了" : "、未完了"); }
+    const e = document.createElement("a"); e.href = "#" + [trial && "p=1", m && "m=" + m, "d=" + day, "a=" + a, "t=" + stamp].filter(Boolean).join("&"); e.setAttribute("aria-label", label);
+    Object.assign(e.style, { left: offset.x + "px", top: offset.y + "px", width: width + "px", height: height + "px" }); document.body.append(e);
+  }
+}
+start(); addEventListener("hashchange", () => { if (location.hash) start(); }); addEventListener("resize", draw);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+</script>
+</body>
+</html>
