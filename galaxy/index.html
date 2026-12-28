@@ -40,11 +40,13 @@ ol{padding-left:1.4em;margin:8px 0}li{margin:8px 0}li::marker{color:var(--sun);f
 <button type="button" id="add">＋ ふやす</button>
 
 <h2>iPhoneに置く</h2>
+<p id="which"></p>
 <button type="button" id="copy">自分のURLをコピー</button>
 <input id="url" readonly aria-label="自分のURL">
 <ol>
 <li><a href="https://apps.apple.com/app/id1522169352">Widget Web</a> をApp Storeで入れる（無料）</li>
 <li>アプリでウィジェットを新しく作り、コピーしたURLを貼る</li>
+<li>同じ大きさを選んで、白い枠に絵がおさまったら「次」を押す</li>
 <li>ホーム画面を長押しして、Widget Webのウィジェットを追加する</li>
 <li>置いたウィジェットを長押しして、作ったものを選ぶ</li>
 </ol>
@@ -58,8 +60,8 @@ let plan = SAMPLE, at = 0, size = [342, 162], wait;
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(o) && o.length === 8 && o.every(Array.isArray)) plan = o; } catch {}
 const clean = () => plan.map(l => l.map(q => [q[0].trim(), q[1].trim()]).filter(q => q[0]));
 const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-const link = extra => new URL("w.html", location.href).href.split("#")[0] + "#" + (extra ?? "") + "m=" + pack(clean());
-function see() { const f = $("#view"); f.width = size[0]; f.height = size[1]; const n = f.cloneNode(); n.src = link("p=1&"); f.replaceWith(n); $("#url").value = link(); document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === size.join())); }
+const link = extra => new URL("w.html", location.href).href.split("#")[0] + "#" + (extra ?? "") + "z=" + ({ 162: "s" }[size[0]] ?? (size[1] > 200 ? "l" : "m")) + "&m=" + pack(clean());
+function see() { const f = $("#view"); f.width = size[0]; f.height = size[1]; const n = f.cloneNode(); n.src = link("p=1&"); f.replaceWith(n); $("#url").value = link(); $("#which").textContent = `いまのURLは「${size[0] < 200 ? "小" : size[1] > 200 ? "大" : "中"}」用。大きさは、いちばん上の見本の下で変えられる。`; document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === size.join())); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch {} clearTimeout(wait); wait = setTimeout(see, 350); $("#url").value = link(); };
 function rows(focus) {
   $("#days").innerHTML = NAMES.map((n, i) => `<button type="button" data-d="${i}" aria-pressed="${i === at}">${n}</button>`).join("");

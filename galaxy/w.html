@@ -20,6 +20,7 @@ a:focus-visible{outline:2px solid #ffd24a}
 // Widget Web (iOS) の JS-Widget。画面の絵を1枚描き、その上に透明な <a> を置く。
 // メニューは URL の #m= に、チェックはこの端末の中だけに入る。どこにも送らない。
 function __wweb2WaitMillisecondsToWidgetIsReady() { return 0; }
+let FORCE = "";
 const tools = c => { // 種つきの乱数とゆらぎ
   let s = 1; const mix = n => { n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
   c.seed = n => { s = n * 7919 | 0; }; c.random = () => mix(s = s + 0x6D2B79F5 | 0);
@@ -132,7 +133,7 @@ function places(frame, d) {
   })();
   // The nearest frame, centered in this size. On a wider device a few points of ground show at its sides.
   const fit = (w, h) => {
-    const [name, W, H] = w > 1.5 * h ? ["medium", 342, 162] : h > 1.3 * w ? ["tall", 342, 554] : w < 250 ? ["small", 162, 162] : ["large", 342, 358];
+    const [name, W, H] = FORCE ? { s: ["small", 162, 162], m: ["medium", 342, 162], l: ["large", 342, 358] }[FORCE] : w > 1.5 * h ? ["medium", 342, 162] : h > 1.3 * w ? ["tall", 342, 554] : w < 250 ? ["small", 162, 162] : ["large", 342, 358];
     const k = Math.min(w / W, h / H);
     return { name, W, H, k, left: (w - W * k) / 2, top: (h - H * k) / 2 };
   };
@@ -166,7 +167,7 @@ const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stri
 const unpack = s => { try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))); return Array.isArray(o) && o.length === 8 && o.every(Array.isArray) ? o : null; } catch { return null; } };
 // [毎日, 日, 月, 火, 水, 木, 金, 土]。1つは [名前, めやす]
 const SAMPLE = [[["単語", "20分"], ["英語 長文", "1題"], ["数学 計算", "20分"]], [["復習", "1h"]], [["数学", "1h"]], [["理科", "1h"]], [["国語", "45分"]], [["数学", "1h"]], [["社会", "45分"]], [["理科", "1h"], ["復習", "30分"]]];
-let Q, m, menu, day, log, trial;
+let Q, m, size, menu, day, log, trial;
 const idOf = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h.toString(36); };
 const loadLog = () => trial ? log ?? [] : ((read("gm_log").split(".").find(q => q.startsWith(day + "-")) ?? "").split("-").slice(1).filter(Boolean));
 const saveLog = () => { if (trial) return; const rest = read("gm_log").split(".").filter(q => q && !q.startsWith(day + "-") && +q.split("-")[0] > day - 21); write("gm_log", [...rest, [day, ...log].join("-")].join(".")); };
@@ -179,26 +180,28 @@ function act() {
   saveLog();
 }
 function start() {
-  Q = new URLSearchParams(location.hash.slice(1)); trial = Q.has("p"); day = today();
+  Q = new URLSearchParams(location.hash.slice(1)); trial = Q.has("p"); size = /^[sml]$/.test(Q.get("z")) ? Q.get("z") : ""; day = today();
   m = Q.get("m") ?? read("gm_menu"); let plan = unpack(m); if (!plan) { plan = SAMPLE; m = ""; } else if (Q.has("m") && !trial) write("gm_menu", m);
   const seen = new Set(); menu = [...plan[0], ...plan[1 + partsOf(day).weekday]].slice(0, 9).map(q => { const name = String(q[0]), time = String(q[1] ?? ""); let id = idOf(name); while (seen.has(id)) id += "2"; seen.add(id); return { id, name, time, note: time }; });
   if (!menu.length) menu = [{ id: "rest", name: "おやすみ", time: "", note: "" }];
-  log = loadLog(); act(); if (location.hash.includes("&t=")) try { history.replaceState(null, "", "#" + [trial && "p=1", m && "m=" + m].filter(Boolean).join("&")); } catch {}
+  log = loadLog(); act(); if (location.hash.includes("&t=")) try { history.replaceState(null, "", "#" + [trial && "p=1", size && "z=" + size, m && "m=" + m].filter(Boolean).join("&")); } catch {}
   draw();
 }
 function draw() {
-  const w = innerWidth, h = innerHeight; if (!w || !h) return;
+  // アプリはページを縦長の画面で開き、真ん中をウィジェットの形に切り取る。縦長なら、その枠の中に描く
+  const w = innerWidth, full = innerHeight; if (!w || !full) return; const tall = full > w * 1.3; FORCE = tall ? size || "l" : size === "s" && full > w * .8 ? "s" : "";
+  const h = tall ? w * { s: 1, m: .468, l: 1.06 }[FORCE] : full, top = (full - h) / 2;
   log = log.filter(id => menu.some(q => q.id === id)); const p = partsOf(day), items = menu.map(q => ({ ...q, done: log.includes(q.id) })), left = items.filter(q => !q.done).length, next = items.find(q => !q.done);
   const d = { date: `${p.month}/${p.n}(${"日月火水木金土"[p.weekday]})`, left, items, words: { undo: log.length ? "もどす" : "", reset: log.length ? "やり直す" : "" } };
-  const k = document.querySelector("canvas"), z = Math.min(devicePixelRatio || 1, 1100 / Math.max(w, h)); k.width = Math.round(w * z); k.height = Math.round(h * z); // ウィジェットはメモリが30MBしかない
-  const c = k.getContext("2d"); c.setTransform(z, 0, 0, z, 0, 0); tools(c); mood(day); picture(c, w, h, d);
+  const k = document.querySelector("canvas"), z = Math.min(devicePixelRatio || 1, 1300 / Math.max(w, full)); k.width = Math.round(w * z); k.height = Math.round(full * z); // ウィジェットはメモリが30MBしかない
+  const c = k.getContext("2d"); tools(c); mood(day); c.fillStyle = document.body.style.background; c.fillRect(0, 0, k.width, k.height); c.setTransform(z, 0, 0, z, 0, top * z); picture(c, w, h, d);
   k.setAttribute("aria-label", `今日の勉強 ${left ? `あと${left}つ、つぎは${next.name}` : "かんせい"}`);
   document.querySelectorAll("a").forEach(a => a.remove()); const stamp = Date.now().toString(36);
   for (const { name, index, offset, width, height } of places({ width: w, height: h }, d)) {
     let a, label; if (name === "done") { a = "o" + next.id; label = next.name + "をできたにする"; } else if (name === "undo") { if (!log.length) continue; a = "x" + log.at(-1); label = "1つもどす"; }
     else if (name === "reset") { if (!log.length) continue; a = "reset"; label = "今日のチェックをやり直す"; } else { const q = items[index]; a = (q.done ? "x" : "o") + q.id; label = q.name + (q.done ? "、完了" : "、未完了"); }
-    const e = document.createElement("a"); e.href = "#" + [trial && "p=1", m && "m=" + m, "d=" + day, "a=" + a, "t=" + stamp].filter(Boolean).join("&"); e.setAttribute("aria-label", label);
-    Object.assign(e.style, { left: offset.x + "px", top: offset.y + "px", width: width + "px", height: height + "px" }); document.body.append(e);
+    const e = document.createElement("a"); e.href = "#" + [trial && "p=1", size && "z=" + size, m && "m=" + m, "d=" + day, "a=" + a, "t=" + stamp].filter(Boolean).join("&"); e.setAttribute("aria-label", label);
+    Object.assign(e.style, { left: offset.x + "px", top: top + offset.y + "px", width: width + "px", height: height + "px" }); document.body.append(e);
   }
 }
 start(); addEventListener("hashchange", () => { if (location.hash) start(); }); addEventListener("resize", draw);
