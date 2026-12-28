@@ -60,7 +60,7 @@ let plan = SAMPLE, at = 0, size = [342, 162], wait;
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(o) && o.length === 8 && o.every(Array.isArray)) plan = o; } catch {}
 const clean = () => plan.map(l => l.map(q => [q[0].trim(), q[1].trim()]).filter(q => q[0]));
 const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-const link = extra => new URL("w.html", location.href).href.split("#")[0] + "#" + (extra ?? "") + "z=" + ({ 162: "s" }[size[0]] ?? (size[1] > 200 ? "l" : "m")) + "&m=" + pack(clean());
+const link = extra => new URL("w.html", location.href).href + "?z=" + (size[0] < 200 ? "s" : size[1] > 200 ? "l" : "m") + "&v=3#" + (extra ?? "") + "m=" + pack(clean()); // 大きさごとに別のURL。アプリは # より後ろを見ずにページを覚えるため
 function see() { const f = $("#view"); f.width = size[0]; f.height = size[1]; const n = f.cloneNode(); n.src = link("p=1&"); f.replaceWith(n); $("#url").value = link(); $("#which").textContent = `いまのURLは「${size[0] < 200 ? "小" : size[1] > 200 ? "大" : "中"}」用。大きさは、いちばん上の見本の下で変えられる。`; document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === size.join())); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch {} clearTimeout(wait); wait = setTimeout(see, 350); $("#url").value = link(); };
 function rows(focus) {

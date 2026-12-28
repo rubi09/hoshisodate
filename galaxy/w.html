@@ -180,7 +180,7 @@ function act() {
   saveLog();
 }
 function start() {
-  Q = new URLSearchParams(location.hash.slice(1)); trial = Q.has("p"); size = /^[sml]$/.test(Q.get("z")) ? Q.get("z") : ""; day = today();
+  Q = new URLSearchParams(location.hash.slice(1)); trial = Q.has("p"); size = [Q.get("z"), new URLSearchParams(location.search).get("z")].find(q => /^[sml]$/.test(q)) ?? ""; day = today();
   m = Q.get("m") ?? read("gm_menu"); let plan = unpack(m); if (!plan) { plan = SAMPLE; m = ""; } else if (Q.has("m") && !trial) write("gm_menu", m);
   const seen = new Set(); menu = [...plan[0], ...plan[1 + partsOf(day).weekday]].slice(0, 9).map(q => { const name = String(q[0]), time = String(q[1] ?? ""); let id = idOf(name); while (seen.has(id)) id += "2"; seen.add(id); return { id, name, time, note: time }; });
   if (!menu.length) menu = [{ id: "rest", name: "おやすみ", time: "", note: "" }];
